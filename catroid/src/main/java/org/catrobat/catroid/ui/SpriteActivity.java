@@ -136,6 +136,8 @@ public class SpriteActivity extends BaseActivity {
 	public static final int SOUND_LIBRARY = 13;
 	public static final int SOUND_FILE = 14;
 
+	public static final int LOOK_SPRITE_SHEET = 15;
+
 	public static final int REQUEST_CODE_VISUAL_PLACEMENT = 2019;
 	public static final int EDIT_LOOK = 2020;
 
@@ -422,6 +424,12 @@ public class SpriteActivity extends BaseActivity {
 				addLookFromUri(uri, JPEG_IMAGE_EXTENSION);
 				setUndoMenuItemVisibility(true);
 				break;
+			case LOOK_SPRITE_SHEET:
+				uri = data.getData();
+				if (uri != null) {
+					addLooksFromSpriteSheet(uri);
+				}
+				break;
 			case SOUND_RECORD:
 			case SOUND_FILE:
 				uri = data.getData();
@@ -597,6 +605,24 @@ public class SpriteActivity extends BaseActivity {
 		for (Uri imageUri : uris) {
 			addLookFromUri(imageUri, JPEG_IMAGE_EXTENSION);
 		}
+	}
+
+	private void addLooksFromSpriteSheet(Uri sheetUri) {
+		File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
+		SpriteSheetImporter.show(this, sheetUri, imageDirectory, (names, files) -> {
+			for (int i = 0; i < files.size(); i++) {
+				String lookName = new UniqueNameProvider()
+						.getUniqueNameInNameables(names.get(i), currentSprite.getLookList());
+				LookData look = new LookData(lookName, files.get(i));
+				this.currentLookData = look;
+				currentSprite.getLookList().add(look);
+				look.getCollisionInformation().calculate();
+				if (onNewLookListener != null) {
+					onNewLookListener.addItem(look);
+				}
+			}
+			setUndoMenuItemVisibility(true);
+		});
 	}
 
 	// Orders names so that run2 comes before run10.
@@ -831,6 +857,13 @@ public class SpriteActivity extends BaseActivity {
 		root.findViewById(R.id.dialog_new_look_camera).setOnClickListener(view -> {
 			new ImportFromCameraLauncher(this)
 					.startActivityForResult(LOOK_CAMERA);
+			alertDialog.dismiss();
+		});
+		View spriteSheetButton = root.findViewById(R.id.dialog_new_look_sprite_sheet);
+		spriteSheetButton.setVisibility(View.VISIBLE);
+		spriteSheetButton.setOnClickListener(view -> {
+			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery))
+					.startActivityForResult(LOOK_SPRITE_SHEET);
 			alertDialog.dismiss();
 		});
 
