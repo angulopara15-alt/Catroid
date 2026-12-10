@@ -24,6 +24,7 @@ package org.catrobat.catroid.ui;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -79,6 +80,7 @@ import org.catrobat.catroid.utils.Utils;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import androidx.annotation.Nullable;
@@ -412,8 +414,7 @@ public class SpriteActivity extends BaseActivity {
 				setUndoMenuItemVisibility(true);
 				break;
 			case LOOK_FILE:
-				uri = data.getData();
-				addLookFromUri(uri, JPEG_IMAGE_EXTENSION);
+				addLooksFromGalleryResult(data);
 				setUndoMenuItemVisibility(true);
 				break;
 			case LOOK_CAMERA:
@@ -575,6 +576,67 @@ public class SpriteActivity extends BaseActivity {
 		} catch (IOException e) {
 			Log.e(TAG, Log.getStackTraceString(e));
 		}
+	}
+
+	private void addLooksFromGalleryResult(Intent data) {
+		List<Uri> uris = new ArrayList<>();
+		ClipData clipData = data.getClipData();
+		if (clipData != null) {
+			for (int i = 0; i < clipData.getItemCount(); i++) {
+				uris.add(clipData.getItemAt(i).getUri());
+			}
+		} else if (data.getData() != null) {
+			uris.add(data.getData());
+		}
+
+		final ContentResolver resolver = getContentResolver();
+		Collections.sort(uris, (first, second) -> compareNamesNaturally(
+				StorageOperations.resolveFileName(resolver, first),
+				StorageOperations.resolveFileName(resolver, second)));
+
+		for (Uri imageUri : uris) {
+			addLookFromUri(imageUri, JPEG_IMAGE_EXTENSION);
+		}
+	}
+
+	// Orders names so that run2 comes before run10.
+	private static int compareNamesNaturally(String first, String second) {
+		if (first == null || second == null) {
+			return first == null ? (second == null ? 0 : -1) : 1;
+		}
+		int i = 0;
+		int j = 0;
+		while (i < first.length() && j < second.length()) {
+			char a = first.charAt(i);
+			char b = second.charAt(j);
+			if (Character.isDigit(a) && Character.isDigit(b)) {
+				int startA = i;
+				int startB = j;
+				while (i < first.length() && Character.isDigit(first.charAt(i))) {
+					i++;
+				}
+				while (j < second.length() && Character.isDigit(second.charAt(j))) {
+					j++;
+				}
+				String numberA = first.substring(startA, i).replaceFirst("^0+(?=.)", "");
+				String numberB = second.substring(startB, j).replaceFirst("^0+(?=.)", "");
+				if (numberA.length() != numberB.length()) {
+					return numberA.length() - numberB.length();
+				}
+				int result = numberA.compareTo(numberB);
+				if (result != 0) {
+					return result;
+				}
+			} else {
+				int result = Character.toLowerCase(a) - Character.toLowerCase(b);
+				if (result != 0) {
+					return result;
+				}
+				i++;
+				j++;
+			}
+		}
+		return (first.length() - i) - (second.length() - j);
 	}
 
 	private void addLookFromUri(Uri uri) {
@@ -762,7 +824,7 @@ public class SpriteActivity extends BaseActivity {
 			alertDialog.dismiss();
 		});
 		root.findViewById(R.id.dialog_new_look_gallery).setOnClickListener(view -> {
-			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery))
+			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery), true)
 					.startActivityForResult(LOOK_FILE);
 			alertDialog.dismiss();
 		});

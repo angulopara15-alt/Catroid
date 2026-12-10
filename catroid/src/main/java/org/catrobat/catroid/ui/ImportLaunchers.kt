@@ -107,14 +107,18 @@ class ImportFormMediaLibraryLauncher(
     }
 }
 
-class ImportFromFileLauncher(
+class ImportFromFileLauncher @JvmOverloads constructor(
     private val activity: AppCompatActivity,
     private val type: String,
-    private val title: String
+    private val title: String,
+    private val allowMultiple: Boolean = false
 ) : ImportLauncher {
 
     override fun startActivityForResult(requestCode: Int) {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType(type)
+        if (allowMultiple) {
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
         activity.startActivityForResult(Intent.createChooser(intent, title), requestCode)
     }
 }
