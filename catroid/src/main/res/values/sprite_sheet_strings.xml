@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_look_sprite_sheet">Sprite sheet</string>
+    <string name="sprite_sheet_title">Cut sprite sheet</string>
+    <string name="sprite_sheet_rows">Rows</string>
+    <string name="sprite_sheet_columns">Columns</string>
+    <string name="sprite_sheet_skip_empty">Skip empty frames</string>
+    <string name="sprite_sheet_cut">Cut</string>
+    <string name="sprite_sheet_cell_info">Each frame: %1$d × %2$d px · %3$d frames</string>
+    <string name="sprite_sheet_invalid_grid">Enter valid rows and columns</string>
+    <string name="sprite_sheet_error">Could not cut the image</string>
+</resources>
