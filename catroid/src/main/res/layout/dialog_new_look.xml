@@ -79,5 +79,20 @@
                 app:drawableTopCompat="@drawable/ic_camera" />
 
         </TableRow>
+
+        <TableRow
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <TextView
+                android:id="@+id/dialog_new_look_sprite_sheet"
+                android:background="@drawable/new_object_dialog_selector"
+                android:gravity="center"
+                android:text="@string/add_look_sprite_sheet"
+                android:textSize="?attr/medium"
+                android:visibility="gone"
+                app:drawableTopCompat="@drawable/ic_gallery" />
+
+        </TableRow>
     </TableLayout>
 </ScrollView>
