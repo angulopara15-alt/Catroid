@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_look_sprite_sheet">Hoja de sprites</string>
+    <string name="sprite_sheet_title">Cortar hoja de sprites</string>
+    <string name="sprite_sheet_rows">Filas</string>
+    <string name="sprite_sheet_columns">Columnas</string>
+    <string name="sprite_sheet_skip_empty">Omitir cuadros vacíos</string>
+    <string name="sprite_sheet_cut">Cortar</string>
+    <string name="sprite_sheet_cell_info">Cada cuadro: %1$d × %2$d px · %3$d cuadros</string>
+    <string name="sprite_sheet_invalid_grid">Escribe filas y columnas válidas</string>
+    <string name="sprite_sheet_error">No se pudo cortar la imagen</string>
+</resources>
