@@ -53,6 +53,7 @@ import org.catrobat.catroid.content.bricks.VisualPlacementBrick;
 import org.catrobat.catroid.formulaeditor.UserData;
 import org.catrobat.catroid.formulaeditor.UserList;
 import org.catrobat.catroid.formulaeditor.UserVariable;
+import org.catrobat.catroid.io.SoundManager;
 import org.catrobat.catroid.io.StorageOperations;
 import org.catrobat.catroid.io.asynctask.ProjectSaver;
 import org.catrobat.catroid.pocketmusic.PocketMusicActivity;
@@ -518,13 +519,14 @@ public class SpriteActivity extends BaseActivity {
 					try {
 						File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
 						File file = StorageOperations
-								.copyUriToDir(getContentResolver(), uri, imageDirectory, lookFileName);
-						Utils.removeExifData(imageDirectory, lookFileName);
+								.copyImageUriToDir(getContentResolver(), uri, imageDirectory, lookFileName);
+						Utils.removeExifData(imageDirectory, file.getName());
 						LookData lookData = new LookData(textInput, file);
 						sprite.getLookList().add(lookData);
 						lookData.getCollisionInformation().calculate();
-					} catch (IOException e) {
+					} catch (IOException | RuntimeException e) {
 						Log.e(TAG, Log.getStackTraceString(e));
+						ToastUtil.showError(this, "No se pudo importar la imagen");
 					}
 					if (onNewSpriteListener != null) {
 						onNewSpriteListener.addItem(sprite);
@@ -572,17 +574,18 @@ public class SpriteActivity extends BaseActivity {
 
 		try {
 			File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
-			File file = StorageOperations.copyUriToDir(getContentResolver(), uri, imageDirectory,
+			File file = StorageOperations.copyImageUriToDir(getContentResolver(), uri, imageDirectory,
 					lookFileName);
-			Utils.removeExifData(imageDirectory, lookFileName);
+			Utils.removeExifData(imageDirectory, file.getName());
 			LookData look = new LookData(lookDataName, file);
 			currentSprite.getLookList().add(look);
 			look.getCollisionInformation().calculate();
 			if (onNewLookListener != null) {
 				onNewLookListener.addItem(look);
 			}
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
 			Log.e(TAG, Log.getStackTraceString(e));
+			ToastUtil.showError(this, "No se pudo importar la imagen");
 		}
 	}
 
@@ -689,8 +692,8 @@ public class SpriteActivity extends BaseActivity {
 
 		try {
 			File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
-			File file = StorageOperations.copyUriToDir(getContentResolver(), uri, imageDirectory, lookFileName);
-			Utils.removeExifData(imageDirectory, lookFileName);
+			File file = StorageOperations.copyImageUriToDir(getContentResolver(), uri, imageDirectory, lookFileName);
+			Utils.removeExifData(imageDirectory, file.getName());
 			LookData look = new LookData(lookDataName, file);
 			this.currentLookData = look;
 			currentSprite.getLookList().add(look);
@@ -698,8 +701,9 @@ public class SpriteActivity extends BaseActivity {
 			if (onNewLookListener != null) {
 				onNewLookListener.addItem(look);
 			}
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
 			Log.e(TAG, Log.getStackTraceString(e));
+			ToastUtil.showError(this, "No se pudo importar la imagen");
 		}
 	}
 
@@ -724,12 +728,18 @@ public class SpriteActivity extends BaseActivity {
 			File soundDirectory = new File(currentScene.getDirectory(), SOUND_DIRECTORY_NAME);
 
 			File file = StorageOperations.copyUriToDir(getContentResolver(), uri, soundDirectory, soundFileName);
+			if (SoundManager.getInstance().getDurationOfSoundFile(file.getAbsolutePath()) <= 0) {
+				StorageOperations.deleteFile(file);
+				ToastUtil.showError(this, "Este archivo de audio no se puede reproducir");
+				return;
+			}
 			SoundInfo sound = new SoundInfo(soundInfoName, file);
 			currentSprite.getSoundList().add(sound);
 			if (onNewSoundListener != null) {
 				onNewSoundListener.addItem(sound);
 			}
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
+			ToastUtil.showError(this, "No se pudo importar el sonido");
 			Log.e(TAG, Log.getStackTraceString(e));
 		}
 	}
