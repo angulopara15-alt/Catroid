@@ -169,9 +169,31 @@ public class LookData implements Cloneable, Nameable, Serializable {
 
 	public TextureRegion getTextureRegion() {
 		if (textureRegion == null) {
-			textureRegion = new TextureRegion(new Texture(getPixmap()));
+			textureRegion = new TextureRegion(createTexture(getPixmap()));
 		}
 		return textureRegion;
+	}
+
+	private static final int MAX_TEXTURE_SIDE = 4096;
+
+	/**
+	 * Many phones cannot draw very large textures. Only the texture is scaled down: the pixmap keeps its
+	 * size, so the object is as big on the stage as before and touch and collision stay the same.
+	 */
+	private static Texture createTexture(Pixmap source) {
+		int largestSide = source == null ? 0 : Math.max(source.getWidth(), source.getHeight());
+		if (largestSide <= MAX_TEXTURE_SIDE) {
+			return new Texture(source);
+		}
+		float scale = (float) MAX_TEXTURE_SIDE / largestSide;
+		Pixmap scaled = new Pixmap(Math.max(1, Math.round(source.getWidth() * scale)),
+				Math.max(1, Math.round(source.getHeight() * scale)), source.getFormat());
+		scaled.setBlending(Pixmap.Blending.None);
+		scaled.drawPixmap(source, 0, 0, source.getWidth(), source.getHeight(),
+				0, 0, scaled.getWidth(), scaled.getHeight());
+		Texture texture = new Texture(scaled);
+		scaled.dispose();
+		return texture;
 	}
 
 	@VisibleForTesting
