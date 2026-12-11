@@ -50,6 +50,7 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.ScalingViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import org.catrobat.catroid.BuildConfig;
 import org.catrobat.catroid.ProjectManager;
 import org.catrobat.catroid.camera.CameraManager;
 import org.catrobat.catroid.common.LookData;
@@ -223,6 +224,7 @@ public class StageListener implements ApplicationListener {
 
 		embroideryPatternManager = new DSTPatternManager();
 		initActors(sprites);
+		preloadTextures();
 
 		passepartout = new Passepartout(
 				ScreenValues.currentScreenResolution.getWidth(),
@@ -684,7 +686,53 @@ public class StageListener implements ApplicationListener {
 			makeTestPixels = false;
 		}
 
+		if (BuildConfig.DEBUG && !finished) {
+			drawPerformanceInfo();
+		}
+
 		cameraPositioner.updateCameraPositionForFocusedSprite();
+	}
+
+	private static final long MAX_PRELOAD_BYTES = 128L * 1024 * 1024;
+
+	/**
+	 * Loads the looks of the scene before it starts, so that animations do not stutter the first time
+	 * each frame is shown. Stops at a memory budget; the remaining looks are loaded when first used.
+	 */
+	private void preloadTextures() {
+		long usedBytes = 0;
+		for (Sprite sprite : sprites) {
+			for (LookData lookData : sprite.getLookList()) {
+				if (lookData.getFile() == null || !lookData.getFile().exists()) {
+					continue;
+				}
+				int[] size = lookData.getMeasure();
+				// Four bytes per pixel, kept once as pixmap and once as texture.
+				long bytes = 8L * Math.max(0, size[0]) * Math.max(0, size[1]);
+				if (usedBytes + bytes > MAX_PRELOAD_BYTES) {
+					continue;
+				}
+				if (lookData.getPixmap() != null) {
+					lookData.getTextureRegion();
+					usedBytes += bytes;
+				}
+			}
+		}
+	}
+
+	/** Frames per second and memory in use, only shown in debug builds. */
+	private void drawPerformanceInfo() {
+		Runtime runtime = Runtime.getRuntime();
+		long usedBytes = runtime.totalMemory() - runtime.freeMemory()
+				+ android.os.Debug.getNativeHeapAllocatedSize();
+		String text = "FPS: " + Gdx.graphics.getFramesPerSecond()
+				+ "  RAM: " + usedBytes / (1024 * 1024) + " MB";
+
+		batch.setProjectionMatrix(camera.combined);
+		batch.begin();
+		font.draw(batch, text, camera.position.x - virtualWidthHalf + 10,
+				camera.position.y + virtualHeightHalf - 10);
+		batch.end();
 	}
 
 	private void printPhysicsLabelOnScreen() {
