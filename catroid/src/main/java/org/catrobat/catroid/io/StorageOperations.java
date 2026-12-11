@@ -27,6 +27,7 @@ import android.content.ContentResolver;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -232,6 +233,61 @@ public final class StorageOperations {
 			return compressAndCopyStreamToDir(inputStream, destinationDir, fileName);
 		}
 		return copyStreamToDir(inputStream, destinationDir, fileName);
+	}
+
+	private static final int MAX_IMPORTED_IMAGE_SIDE = 4096;
+
+	/**
+	 * Imports an image. PNG and JPEG are copied as they are; every other format Android can decode
+	 * (WebP, HEIC, GIF, BMP...) and oversized pictures are converted to PNG, so the stage can load them.
+	 */
+	public static File copyImageUriToDir(ContentResolver contentResolver, Uri uri, File destinationDir,
+			String fileName) throws IOException {
+		createDir(destinationDir);
+
+		BitmapFactory.Options bounds = new BitmapFactory.Options();
+		bounds.inJustDecodeBounds = true;
+		try (InputStream inputStream = openStream(contentResolver, uri)) {
+			BitmapFactory.decodeStream(inputStream, null, bounds);
+		}
+
+		int dot = fileName.lastIndexOf('.');
+		String baseName = dot > 0 ? fileName.substring(0, dot) : fileName;
+		boolean isPng = "image/png".equals(bounds.outMimeType);
+		boolean isJpeg = "image/jpeg".equals(bounds.outMimeType);
+		boolean smallEnough = Math.max(bounds.outWidth, bounds.outHeight) <= MAX_IMPORTED_IMAGE_SIDE;
+
+		if ((isPng || isJpeg) && smallEnough) {
+			String extension = isPng ? ".png" : ".jpg";
+			return copyStreamToDir(openStream(contentResolver, uri), destinationDir, baseName + extension);
+		}
+
+		Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri),
+				(decoder, info, source) -> {
+					decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+					int width = info.getSize().getWidth();
+					int height = info.getSize().getHeight();
+					float scale = (float) MAX_IMPORTED_IMAGE_SIDE / Math.max(width, height);
+					if (scale < 1) {
+						decoder.setTargetSize(Math.max(1, Math.round(width * scale)),
+								Math.max(1, Math.round(height * scale)));
+					}
+				});
+
+		File destinationFile = getDestinationFile(destinationDir, baseName + ".png");
+		try {
+			return compressBitmapToPng(bitmap, destinationFile);
+		} finally {
+			bitmap.recycle();
+		}
+	}
+
+	private static InputStream openStream(ContentResolver contentResolver, Uri uri) throws IOException {
+		InputStream inputStream = contentResolver.openInputStream(uri);
+		if (inputStream == null) {
+			throw new IOException("Cannot open: " + uri);
+		}
+		return inputStream;
 	}
 
 	public static void copyFileContentToUri(ContentResolver contentResolver, Uri uri, File sourceFile) throws IOException {
