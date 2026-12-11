@@ -694,13 +694,14 @@ public class StageListener implements ApplicationListener {
 	}
 
 	private static final long MAX_PRELOAD_BYTES = 128L * 1024 * 1024;
+	// Textures stay loaded across scene changes, so the budget is shared by all scenes.
+	private long preloadedBytes = 0;
 
 	/**
 	 * Loads the looks of the scene before it starts, so that animations do not stutter the first time
 	 * each frame is shown. Stops at a memory budget; the remaining looks are loaded when first used.
 	 */
 	private void preloadTextures() {
-		long usedBytes = 0;
 		for (Sprite sprite : sprites) {
 			for (LookData lookData : sprite.getLookList()) {
 				if (lookData.getFile() == null || !lookData.getFile().exists()) {
@@ -709,12 +710,12 @@ public class StageListener implements ApplicationListener {
 				int[] size = lookData.getMeasure();
 				// Four bytes per pixel, kept once as pixmap and once as texture.
 				long bytes = 8L * Math.max(0, size[0]) * Math.max(0, size[1]);
-				if (usedBytes + bytes > MAX_PRELOAD_BYTES) {
+				if (preloadedBytes + bytes > MAX_PRELOAD_BYTES) {
 					continue;
 				}
 				if (lookData.getPixmap() != null) {
 					lookData.getTextureRegion();
-					usedBytes += bytes;
+					preloadedBytes += bytes;
 				}
 			}
 		}
@@ -800,6 +801,7 @@ public class StageListener implements ApplicationListener {
 		axes.dispose();
 
 		disposeTextures();
+		preloadedBytes = 0;
 		disposeClonedSprites();
 
 		SoundManager.getInstance().clear();
