@@ -116,6 +116,12 @@ class ImportFromFileLauncher @JvmOverloads constructor(
 
     override fun startActivityForResult(requestCode: Int) {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType(type)
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        if (type == "audio/*") {
+            // Some file managers label OGG files as application/ogg.
+            intent.type = "*/*"
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/ogg"))
+        }
         if (allowMultiple) {
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
