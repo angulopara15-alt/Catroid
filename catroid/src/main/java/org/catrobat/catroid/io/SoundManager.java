@@ -50,6 +50,9 @@ public class SoundManager {
 	private final List<MediaPlayerWithSoundDetails> mediaPlayers = new ArrayList<>(MAX_MEDIA_PLAYERS);
 	private float volume = 70.0f;
 
+	/** Players stopped by pause(); only these may be started again by resume(). */
+	private final Set<MediaPlayer> pausedPlayers = new HashSet<>();
+
 	private final Set<SoundFilePathWithSprite> recentlyStoppedSoundfilePaths = new HashSet<>();
 
 	@VisibleForTesting
@@ -98,24 +101,24 @@ public class SoundManager {
 	}
 
 	public synchronized float getDurationOfSoundFile(String pathToSoundfile) {
-		MediaPlayer mediaPlayer = getAvailableMediaPlayer();
+		// A temporary player, so that measuring never takes a slot away from the game's sounds.
+		MediaPlayer mediaPlayer = new MediaPlayer();
 		float duration = 0f;
-		if (mediaPlayer != null) {
-			try {
-				mediaPlayer.setDataSource(pathToSoundfile);
-				mediaPlayer.prepare();
-				duration = mediaPlayer.getDuration();
-				mediaPlayer.stop();
-			} catch (Exception exception) {
-				Log.e(TAG, "Couldn't play sound file '" + pathToSoundfile + "'", exception);
-			}
+		try {
+			mediaPlayer.setDataSource(pathToSoundfile);
+			mediaPlayer.prepare();
+			duration = mediaPlayer.getDuration();
+		} catch (Exception exception) {
+			Log.e(TAG, "Couldn't read sound file '" + pathToSoundfile + "'", exception);
+		} finally {
+			mediaPlayer.release();
 		}
 		return duration;
 	}
 
 	private MediaPlayerWithSoundDetails getAvailableMediaPlayer() {
 		for (MediaPlayerWithSoundDetails mediaPlayer : mediaPlayers) {
-			if (!mediaPlayer.isPlaying()) {
+			if (!mediaPlayer.isPlaying() && !pausedPlayers.contains(mediaPlayer)) {
 				mediaPlayer.reset();
 				return mediaPlayer;
 			}
@@ -127,8 +130,13 @@ public class SoundManager {
 			setVolume(volume);
 			return mediaPlayer;
 		}
-		Log.d(TAG, "All MediaPlayer instances in use");
-		return null;
+
+		// All players are busy: reuse the oldest one instead of silently dropping the new sound.
+		MediaPlayerWithSoundDetails oldest = mediaPlayers.remove(0);
+		pausedPlayers.remove(oldest);
+		oldest.reset();
+		mediaPlayers.add(oldest);
+		return oldest;
 	}
 
 	public synchronized void setVolume(float volume) {
@@ -155,6 +163,7 @@ public class SoundManager {
 			mediaPlayer.release();
 		}
 		mediaPlayers.clear();
+		pausedPlayers.clear();
 		recentlyStoppedSoundfilePaths.clear();
 	}
 
@@ -162,21 +171,25 @@ public class SoundManager {
 		for (MediaPlayer mediaPlayer : mediaPlayers) {
 			if (mediaPlayer.isPlaying()) {
 				mediaPlayer.pause();
-			} else {
+				pausedPlayers.add(mediaPlayer);
+			} else if (!pausedPlayers.contains(mediaPlayer)) {
 				mediaPlayer.reset();
 			}
 		}
 	}
 
 	public synchronized void resume() {
-		for (MediaPlayer mediaPlayer : mediaPlayers) {
-			if (!mediaPlayer.isPlaying()) {
-				mediaPlayer.start();
-			}
+		for (MediaPlayer mediaPlayer : pausedPlayers) {
+			mediaPlayer.start();
 		}
+		pausedPlayers.clear();
 	}
 
 	public synchronized void stopAllSounds() {
+		for (MediaPlayer mediaPlayer : pausedPlayers) {
+			mediaPlayer.stop();
+		}
+		pausedPlayers.clear();
 		for (MediaPlayer mediaPlayer : mediaPlayers) {
 			if (mediaPlayer.isPlaying()) {
 				mediaPlayer.stop();
