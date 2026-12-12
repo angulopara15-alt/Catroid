@@ -170,6 +170,12 @@ import org.catrobat.catroid.content.bricks.SetBackgroundByIndexBrick
 import org.catrobat.catroid.content.bricks.SetBounceBrick
 import org.catrobat.catroid.content.bricks.SetBrightnessBrick
 import org.catrobat.catroid.content.bricks.SetCameraFocusPointBrick
+import org.catrobat.catroid.content.bricks.PlayMusicLoopBrick
+import org.catrobat.catroid.content.bricks.PlayAnimationBrick
+import org.catrobat.catroid.content.bricks.StopAnimationBrick
+import org.catrobat.catroid.content.bricks.WaitForAnimationBrick
+import org.catrobat.catroid.content.bricks.SetBarBrick
+import org.catrobat.catroid.content.bricks.PhysicsCharacterBrick
 import org.catrobat.catroid.content.bricks.SetColorBrick
 import org.catrobat.catroid.content.bricks.SetFrictionBrick
 import org.catrobat.catroid.content.bricks.SetGravityBrick
@@ -496,6 +502,7 @@ open class CategoryBricksFactory {
         motionBrickList.add(SetCameraFocusPointBrick())
         motionBrickList.add(VibrationBrick(BrickValues.VIBRATE_SECONDS))
         motionBrickList.add(SetPhysicsObjectTypeBrick(BrickValues.PHYSIC_TYPE))
+        motionBrickList.add(PhysicsCharacterBrick())
         if (!isBackgroundSprite) motionBrickList.add(WhenBounceOffBrick(WhenBounceOffScript(null)))
         motionBrickList.add(SetVelocityBrick(BrickValues.PHYSIC_VELOCITY))
         motionBrickList.add(TurnLeftSpeedBrick(BrickValues.PHYSIC_TURN_DEGREES))
@@ -527,6 +534,7 @@ open class CategoryBricksFactory {
         val soundBrickList: MutableList<Brick> = ArrayList()
         soundBrickList.add(PlaySoundBrick())
         soundBrickList.add(PlaySoundAndWaitBrick())
+        soundBrickList.add(PlayMusicLoopBrick())
         soundBrickList.add(PlaySoundAtBrick(BrickValues.PLAY_AT_DEFAULT_OFFSET))
         soundBrickList.add(StopSoundBrick())
         soundBrickList.add(StopAllSoundsBrick())
@@ -615,6 +623,10 @@ open class CategoryBricksFactory {
         looksBrickList.add(SetParticleColorBrick(BrickValues.PARTICLE_COLOR))
         looksBrickList.add(ClearGraphicEffectBrick())
         looksBrickList.add(SetCameraFocusPointBrick())
+        looksBrickList.add(PlayAnimationBrick())
+        looksBrickList.add(StopAnimationBrick())
+        looksBrickList.add(WaitForAnimationBrick())
+        looksBrickList.add(SetBarBrick())
         looksBrickList.add(WhenBackgroundChangesBrick())
         looksBrickList.add(SetBackgroundBrick())
         looksBrickList.add(SetBackgroundByIndexBrick(BrickValues.SET_LOOK_BY_INDEX))
