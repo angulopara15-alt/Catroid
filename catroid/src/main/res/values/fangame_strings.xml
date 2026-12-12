@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brick_play_music_loop">Play music in a loop</string>
+    <string name="brick_play_animation">Play animation</string>
+    <string name="brick_play_animation_fps">frames per second</string>
+    <string name="brick_play_animation_loop">repeat (1 = yes, 0 = no)</string>
+    <string name="brick_stop_animation">Stop animation</string>
+    <string name="brick_wait_for_animation">Wait until the animation ends</string>
+    <string name="brick_set_bar">Set bar to value</string>
+    <string name="brick_set_bar_max">of maximum</string>
+    <string name="brick_physics_character">Make a physics character</string>
+</resources>
