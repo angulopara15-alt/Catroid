@@ -300,9 +300,85 @@ public class Look extends Image {
 	@Override
 	public void act(float delta) {
 		scheduler.tick(delta);
+		updateAnimation(delta);
 		if (sprite != null) {
 			sprite.runningStitch.update();
 			sprite.evaluateConditionScriptTriggers();
+		}
+	}
+
+	private java.util.List<LookData> animationFrames = null;
+	private String animationName = "";
+	private float animationFps = 10f;
+	private boolean animationLoop = true;
+	private float animationTime = 0f;
+	private int animationIndex = -1;
+	private boolean animationFinished = true;
+
+	/**
+	 * Plays the looks called "name", "name_1", "name_2"... in list order. Asking for the animation
+	 * that is already running does nothing, so it never restarts by itself every frame.
+	 */
+	public synchronized void playAnimation(String name, float fps, boolean loop) {
+		if (name == null || sprite == null) {
+			return;
+		}
+		if (!animationFinished && name.equals(animationName)) {
+			animationFps = fps;
+			animationLoop = loop;
+			return;
+		}
+		java.util.List<LookData> frames = new java.util.ArrayList<>();
+		for (LookData data : sprite.getLookList()) {
+			String lookName = data.getName();
+			if (lookName != null && lookName.startsWith(name)
+					&& lookName.substring(name.length()).matches("|_?\\d+")) {
+				frames.add(data);
+			}
+		}
+		if (frames.isEmpty()) {
+			return;
+		}
+		animationFrames = frames;
+		animationName = name;
+		animationFps = fps;
+		animationLoop = loop;
+		animationTime = 0f;
+		animationIndex = 0;
+		animationFinished = false;
+		setLookData(frames.get(0));
+	}
+
+	public synchronized void stopAnimation() {
+		animationFinished = true;
+	}
+
+	public synchronized String getAnimationName() {
+		return animationFinished ? "" : animationName;
+	}
+
+	public synchronized boolean isAnimationFinished() {
+		return animationFinished;
+	}
+
+	private synchronized void updateAnimation(float delta) {
+		if (animationFinished || animationFrames == null || animationFps <= 0f) {
+			return;
+		}
+		animationTime += delta;
+		int index = (int) (animationTime * animationFps);
+		int count = animationFrames.size();
+		if (index >= count) {
+			if (animationLoop) {
+				index = index % count;
+			} else {
+				index = count - 1;
+				animationFinished = true;
+			}
+		}
+		if (index != animationIndex) {
+			animationIndex = index;
+			setLookData(animationFrames.get(index));
 		}
 	}
 
