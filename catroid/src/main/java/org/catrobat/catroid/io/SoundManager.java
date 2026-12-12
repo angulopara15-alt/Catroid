@@ -67,8 +67,17 @@ public class SoundManager {
 		playSoundFileWithStartTime(soundFilePath, sprite, 0);
 	}
 
+	public synchronized void playSoundFileLooping(String soundFilePath, Sprite sprite) {
+		playSoundFile(soundFilePath, sprite, 0, true);
+	}
+
 	public synchronized void playSoundFileWithStartTime(String soundFilePath,
 			Sprite sprite, int startTimeInMilSeconds) {
+		playSoundFile(soundFilePath, sprite, startTimeInMilSeconds, false);
+	}
+
+	private void playSoundFile(String soundFilePath, Sprite sprite, int startTimeInMilSeconds,
+			boolean looping) {
 		stopSameSoundInSprite(soundFilePath, sprite);
 		MediaPlayerWithSoundDetails mediaPlayer = getAvailableMediaPlayer();
 		if (mediaPlayer != null) {
@@ -76,6 +85,7 @@ public class SoundManager {
 				mediaPlayer.setStartedBySprite(sprite);
 				mediaPlayer.setPathToSoundFile(soundFilePath);
 				mediaPlayer.setDataSource(soundFilePath);
+				mediaPlayer.setLooping(looping);
 				mediaPlayer.prepare();
 				mediaPlayer.seekTo(startTimeInMilSeconds);
 				mediaPlayer.start();
