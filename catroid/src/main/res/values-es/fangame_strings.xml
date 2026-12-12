@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brick_play_music_loop">Reproducir música en bucle</string>
+    <string name="brick_play_animation">Reproducir animación</string>
+    <string name="brick_play_animation_fps">fotogramas por segundo</string>
+    <string name="brick_play_animation_loop">repetir (1 = sí, 0 = no)</string>
+    <string name="brick_stop_animation">Detener animación</string>
+    <string name="brick_wait_for_animation">Esperar a que termine la animación</string>
+    <string name="brick_set_bar">Fijar barra en valor</string>
+    <string name="brick_set_bar_max">de máximo</string>
+    <string name="brick_physics_character">Convertir en personaje con física</string>
+</resources>
