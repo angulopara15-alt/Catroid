@@ -428,7 +428,11 @@ public class SpriteActivity extends BaseActivity {
 			case LOOK_SPRITE_SHEET:
 				uri = data.getData();
 				if (uri != null) {
-					addLooksFromSpriteSheet(uri);
+					if (isAnimationFile(uri)) {
+						addLooksFromAnimationFile(uri);
+					} else {
+						addLooksFromSpriteSheet(uri);
+					}
 				}
 				break;
 			case SOUND_RECORD:
@@ -612,20 +616,36 @@ public class SpriteActivity extends BaseActivity {
 
 	private void addLooksFromSpriteSheet(Uri sheetUri) {
 		File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
-		SpriteSheetImporter.show(this, sheetUri, imageDirectory, (names, files) -> {
-			for (int i = 0; i < files.size(); i++) {
-				String lookName = new UniqueNameProvider()
-						.getUniqueNameInNameables(names.get(i), currentSprite.getLookList());
-				LookData look = new LookData(lookName, files.get(i));
-				this.currentLookData = look;
-				currentSprite.getLookList().add(look);
-				look.getCollisionInformation().calculate();
-				if (onNewLookListener != null) {
-					onNewLookListener.addItem(look);
-				}
+		SpriteSheetImporter.show(this, sheetUri, imageDirectory, this::addFramesAsLooks);
+	}
+
+	private void addLooksFromAnimationFile(Uri animationUri) {
+		File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
+		AnimationFileImporter.importFile(this, animationUri, imageDirectory, this::addFramesAsLooks);
+	}
+
+	private boolean isAnimationFile(Uri uri) {
+		String name = StorageOperations.resolveFileName(getContentResolver(), uri);
+		String type = getContentResolver().getType(uri);
+		String lowerName = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+		return lowerName.endsWith(".gif") || lowerName.endsWith(".zip")
+				|| "image/gif".equals(type) || "application/zip".equals(type)
+				|| "application/x-zip-compressed".equals(type);
+	}
+
+	private void addFramesAsLooks(List<String> names, List<File> files) {
+		for (int i = 0; i < files.size(); i++) {
+			String lookName = new UniqueNameProvider()
+					.getUniqueNameInNameables(names.get(i), currentSprite.getLookList());
+			LookData look = new LookData(lookName, files.get(i));
+			this.currentLookData = look;
+			currentSprite.getLookList().add(look);
+			look.getCollisionInformation().calculate();
+			if (onNewLookListener != null) {
+				onNewLookListener.addItem(look);
 			}
-			setUndoMenuItemVisibility(true);
-		});
+		}
+		setUndoMenuItemVisibility(true);
 	}
 
 	// Orders names so that run2 comes before run10.
@@ -871,8 +891,9 @@ public class SpriteActivity extends BaseActivity {
 		});
 		View spriteSheetButton = root.findViewById(R.id.dialog_new_look_sprite_sheet);
 		spriteSheetButton.setVisibility(View.VISIBLE);
+		((android.widget.TextView) spriteSheetButton).setText("Hoja de sprites, GIF o ZIP");
 		spriteSheetButton.setOnClickListener(view -> {
-			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery))
+			new ImportFromFileLauncher(this, "*/*", "Elegir hoja de sprites, GIF o ZIP")
 					.startActivityForResult(LOOK_SPRITE_SHEET);
 			alertDialog.dismiss();
 		});
