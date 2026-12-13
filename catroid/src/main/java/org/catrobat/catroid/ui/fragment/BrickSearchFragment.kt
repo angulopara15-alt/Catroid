@@ -49,6 +49,8 @@ import org.catrobat.catroid.ui.hideKeyboard
 import org.catrobat.catroid.ui.settingsfragments.AccessibilityProfile
 import org.catrobat.catroid.ui.settingsfragments.SettingsFragment
 import org.catrobat.catroid.utils.ToastUtil
+import java.text.Normalizer
+import java.util.IdentityHashMap
 import java.util.Locale
 import android.widget.AbsListView
 import android.database.Cursor
@@ -66,6 +68,7 @@ class BrickSearchFragment : ListFragment() {
     private var availableBricks: MutableList<Brick> = mutableListOf()
     private var recentlyUsedBricks: MutableList<Brick> = mutableListOf()
     private var searchResults = mutableListOf<Brick>()
+    private val brickTextCache = IdentityHashMap<Brick, String>()
     private var addBrickListener: AddBrickFragment.OnAddBrickListener? = null
     private var category: String? = null
     private var adapter: PrototypeBrickAdapter? = null
@@ -252,24 +255,31 @@ class BrickSearchFragment : ListFragment() {
     }
 
     private fun searchBrick(query: String) {
+        val words = normalizeText(query).split("\\s+".toRegex()).filter { it.isNotEmpty() }
+        if (words.isEmpty()) {
+            return
+        }
+        val seenClasses = HashSet<Class<*>>()
+        val matches = mutableListOf<Pair<Int, Brick>>()
         availableBricks.forEach { brick ->
-            val regexQuery = (".*" + query.lowercase(Locale.ROOT)
-                .replace("\\s".toRegex(), ".*") + ".*").toRegex()
-            val brickView = brick.getView(context)
-            if (regexQuery.containsMatchIn(findBrickString(brickView)) &&
-                !searchResultContains(brick)) {
-                searchResults.add(brick)
+            val text = brickText(brick)
+            if (words.all { text.contains(it) } && seenClasses.add(brick.javaClass)) {
+                // Bricks whose text starts with the first word come first.
+                val rank = if (text.startsWith(words[0])) 0 else 1
+                matches.add(rank to brick)
             }
         }
+        searchResults.addAll(matches.sortedBy { it.first }.map { it.second })
     }
-    private fun searchResultContains(brick: Brick): Boolean {
-        searchResults.forEach {
-            if (brick.javaClass == it.javaClass) {
-                return true
-            }
-        }
-        return false
-    }
+
+    // Lower case and without accents, so "rotacion" finds "Rotación". Plain text: no regex needed.
+    private fun normalizeText(text: String): String =
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace("\\p{M}+".toRegex(), "")
+
+    // The text of a brick never changes while searching, so it is only built once per brick.
+    private fun brickText(brick: Brick): String =
+        brickTextCache.getOrPut(brick) { normalizeText(findBrickString(brick.getView(context))) }
 
     private fun findBrickString(view: View): String {
         var wholeStringFoundInBrick = ""
@@ -301,6 +311,7 @@ class BrickSearchFragment : ListFragment() {
         }
         val backgroundSprite = ProjectManager.getInstance().currentlyEditedScene.backgroundSprite
         val sprite = ProjectManager.getInstance().currentSprite
+        brickTextCache.clear()
         if (category != context?.getString(R.string.category_search_bricks)) {
             availableBricks.clear()
             availableBricks.addAll(categoryBricksFactory.getBricks(category, backgroundSprite.equals(sprite), requireContext()))
