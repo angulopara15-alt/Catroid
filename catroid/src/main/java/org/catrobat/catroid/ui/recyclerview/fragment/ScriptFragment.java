@@ -59,6 +59,7 @@ import org.catrobat.catroid.formulaeditor.InternToExternGenerator;
 import org.catrobat.catroid.formulaeditor.Sensors;
 import org.catrobat.catroid.formulaeditor.UserList;
 import org.catrobat.catroid.formulaeditor.UserVariable;
+import org.catrobat.catroid.io.SnapshotStack;
 import org.catrobat.catroid.io.StorageOperations;
 import org.catrobat.catroid.io.XstreamSerializer;
 import org.catrobat.catroid.io.asynctask.ProjectLoader;
@@ -171,6 +172,11 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		if (bundle != null) {
 			this.brickToFocus = (Brick) bundle.get(BRICK_TAG);
 			this.scriptToFocus = (Script) bundle.get(SCRIPT_TAG);
+		}
+		Context context = getContext();
+		if (savedInstanceState == null && context != null
+				&& ProjectManager.getInstance().getCurrentProject() != null) {
+			SnapshotStack.UNDO.clear(context, ProjectManager.getInstance().getCurrentProject().getDirectory());
 		}
 	}
 
@@ -598,6 +604,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 	}
 
 	public void addBrick(Brick brick) {
+		saveUndoStep();
 		try {
 			if (!brick.getClass().equals(UserDefinedReceiverBrick.class) && !brick.getClass().equals(UserDefinedBrick.class)) {
 				RecentBrickListManager.getInstance().addBrick(brick.clone());
@@ -714,7 +721,6 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 	}
 
 	private void handleContextMenuItemClick(int itemId, Brick brick, int position) {
-		showUndo(false);
 		switch (itemId) {
 			case R.string.backpack_add:
 				List<Brick> bricksToPack = new ArrayList<>();
@@ -723,6 +729,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 				break;
 			case R.string.brick_context_dialog_copy_brick:
 			case R.string.brick_context_dialog_copy_script:
+				saveUndoStep();
 				try {
 					Brick clonedBrick = brick.getAllParts().get(0).clone();
 					adapter.addItem(position, clonedBrick);
@@ -741,6 +748,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 				break;
 			case R.string.brick_context_dialog_comment_in:
 			case R.string.brick_context_dialog_comment_in_script:
+				saveUndoStep();
 				for (Brick brickPart : brick.getAllParts()) {
 					brickPart.setCommentedOut(false);
 				}
@@ -748,6 +756,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 				break;
 			case R.string.brick_context_dialog_comment_out:
 			case R.string.brick_context_dialog_comment_out_script:
+				saveUndoStep();
 				for (Brick brickPart : brick.getAllParts()) {
 					brickPart.setCommentedOut(true);
 				}
@@ -791,10 +800,10 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 
 	@Override
 	public boolean onBrickLongClick(Brick brick, int position) {
-		showUndo(false);
 		if (listView.isCurrentlyHighlighted()) {
 			listView.cancelHighlighting();
 		} else {
+			saveUndoStep();
 			listView.startMoving(brick);
 		}
 		return true;
@@ -847,6 +856,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 	}
 
 	private void copy(List<Brick> selectedBricks) {
+		saveUndoStep();
 		Sprite sprite = ProjectManager.getInstance().getCurrentSprite();
 		brickController.copy(selectedBricks, sprite);
 		adapter.updateItems(sprite);
@@ -869,6 +879,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 	}
 
 	private void toggleComments(List<Brick> selectedBricks) {
+		saveUndoStep();
 		for (Brick brick : adapter.getItems()) {
 			brick.setCommentedOut(selectedBricks.contains(brick));
 		}
@@ -877,6 +888,17 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 
 	public void setUndoBrickPosition(Brick brick) {
 		undoBrickPosition = adapter.getPosition(brick);
+	}
+
+	// Saves the project as it is now, so that the next change can be undone.
+	private void saveUndoStep() {
+		if (copyProjectForUndoOption()) {
+			SpriteActivity spriteActivity = (SpriteActivity) getActivity();
+			if (spriteActivity != null) {
+				spriteActivity.setUndoMenuItemVisibility(true);
+				spriteActivity.showUndo(true);
+			}
+		}
 	}
 
 	public boolean copyProjectForUndoOption() {
@@ -892,6 +914,10 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		if (currentCodeFile.exists()) {
 			try {
 				StorageOperations.transferData(currentCodeFile, undoCodeFile);
+				Context snapshotContext = getContext();
+				if (snapshotContext != null) {
+					SnapshotStack.UNDO.push(snapshotContext, project.getDirectory(), currentCodeFile);
+				}
 				saveVariables();
 				return true;
 			} catch (IOException exception) {
@@ -910,6 +936,11 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		if (!isAdded() || context == null) {
 			Log.w(TAG, "Cannot load project after undo because fragment is not attached.");
 			return;
+		}
+
+		File newestSnapshot = SnapshotStack.UNDO.peek(context, project.getDirectory());
+		if (newestSnapshot != null) {
+			undoCodeFile = newestSnapshot;
 		}
 
 		if (!undoCodeFile.exists()) {
@@ -963,9 +994,12 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 
 		loadVariables();
 
+		File projectDirectory = ProjectManager.getInstance().getCurrentProject().getDirectory();
+		SnapshotStack.UNDO.drop(getContext(), projectDirectory);
+		boolean moreUndoSteps = SnapshotStack.UNDO.size(getContext(), projectDirectory) > 0;
 		if (spriteActivity != null) {
-			spriteActivity.setUndoMenuItemVisibility(false);
-			spriteActivity.showUndo(false);
+			spriteActivity.setUndoMenuItemVisibility(moreUndoSteps);
+			spriteActivity.showUndo(moreUndoSteps);
 		}
 
 		File undoCodeFile = new File(ProjectManager.getInstance().getCurrentProject().getDirectory(), UNDO_CODE_XML_FILE_NAME);
