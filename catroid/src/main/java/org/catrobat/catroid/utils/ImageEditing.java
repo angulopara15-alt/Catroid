@@ -65,7 +65,12 @@ public final class ImageEditing {
 		float scaleWidth = (((float) xSize) / bitmap.getWidth());
 		float scaleHeight = (((float) ySize) / bitmap.getHeight());
 		matrix.postScale(scaleWidth, scaleHeight);
-		return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+		try {
+			return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+		} catch (OutOfMemoryError | IllegalArgumentException e) {
+			Log.e(TAG, "scaleBitmap failed: " + e);
+			return null;
+		}
 	}
 
 	public static Bitmap getScaledBitmapFromPath(String imagePath, int outputRectangleWidth, int outputRectangleHeight,
@@ -76,6 +81,10 @@ public final class ImageEditing {
 		int[] imageDimensions = getImageDimensions(imagePath);
 		int originalWidth = imageDimensions[0];
 		int originalHeight = imageDimensions[1];
+		if (originalWidth <= 0 || originalHeight <= 0) {
+			Log.e(TAG, "Image could not be read: " + imagePath);
+			return null;
+		}
 		int[] scaledImageDimensions = getScaledImageDimensions(originalWidth, originalHeight, outputRectangleWidth,
 				outputRectangleHeight, resizeType, justScaleDown);
 		int newWidth = scaledImageDimensions[0];
@@ -83,10 +92,20 @@ public final class ImageEditing {
 		int loadingSampleSize = calculateInSampleSize(originalWidth, originalHeight, outputRectangleWidth,
 				outputRectangleHeight);
 
-		BitmapFactory.Options bitmapOptions = new BitmapFactory.Options();
-		bitmapOptions.inSampleSize = loadingSampleSize;
-		bitmapOptions.inJustDecodeBounds = false;
-		Bitmap tempBitmap = BitmapFactory.decodeFile(imagePath, bitmapOptions);
+		Bitmap tempBitmap = null;
+		int sampleSize = loadingSampleSize;
+		for (int attempt = 0; attempt < 4 && tempBitmap == null; attempt++) {
+			try {
+				BitmapFactory.Options bitmapOptions = new BitmapFactory.Options();
+				bitmapOptions.inSampleSize = sampleSize;
+				bitmapOptions.inJustDecodeBounds = false;
+				tempBitmap = BitmapFactory.decodeFile(imagePath, bitmapOptions);
+				break;
+			} catch (OutOfMemoryError e) {
+				Log.e(TAG, "Out of memory decoding image, retrying smaller: " + e);
+				sampleSize *= 2;
+			}
+		}
 
 		return scaleBitmap(tempBitmap, newWidth, newHeight);
 	}
@@ -136,7 +155,15 @@ public final class ImageEditing {
 	public static Bitmap rotateBitmap(Bitmap bitmap, int rotationDegree) {
 		Matrix rotateMatrix = new Matrix();
 		rotateMatrix.postRotate(rotationDegree);
-		return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), rotateMatrix, true);
+		if (bitmap == null) {
+			return null;
+		}
+		try {
+			return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), rotateMatrix, true);
+		} catch (OutOfMemoryError e) {
+			Log.e(TAG, "rotateBitmap failed: " + e);
+			return bitmap;
+		}
 	}
 
 	public static void scaleImageFile(File file, double scaleFactor) throws FileNotFoundException {
@@ -180,6 +207,10 @@ public final class ImageEditing {
 	}
 
 	public static void saveBitmapToImageFile(File outputFile, Bitmap bitmap) throws FileNotFoundException {
+		if (bitmap == null) {
+			Log.e(TAG, "saveBitmapToImageFile: bitmap is null, keeping original file");
+			return;
+		}
 		FileOutputStream outputStream = new FileOutputStream(outputFile);
 		try {
 			if (outputFile.getName().toLowerCase(Locale.US).endsWith(".jpg")
@@ -226,16 +257,38 @@ public final class ImageEditing {
 		File oldFile = new File(absolutePath);
 		File newFile = new File(tempFilename);
 
-		PngReader pngr = new PngReader(oldFile);
-		PngWriter pngw = new PngWriter(newFile, pngr.imgInfo, true);
-		pngw.copyChunksFrom(pngr.getChunksList(), ChunkCopyBehaviour.COPY_ALL);
-		pngw.getMetadata().setText(key, value);
-		for (int row = 0; row < pngr.imgInfo.rows; row++) {
-			IImageLine l1 = pngr.readRow();
-			pngw.writeRow(l1);
+		PngReader pngr = null;
+		PngWriter pngw = null;
+		try {
+			pngr = new PngReader(oldFile);
+			pngw = new PngWriter(newFile, pngr.imgInfo, true);
+			pngw.copyChunksFrom(pngr.getChunksList(), ChunkCopyBehaviour.COPY_ALL);
+			pngw.getMetadata().setText(key, value);
+			for (int row = 0; row < pngr.imgInfo.rows; row++) {
+				IImageLine l1 = pngr.readRow();
+				pngw.writeRow(l1);
+			}
+			pngr.end();
+			pngw.end();
+			pngr = null;
+			pngw = null;
+		} catch (RuntimeException e) {
+			Log.e(TAG, "writeMetaDataStringToPNG: could not write metadata: " + e);
+			try {
+				if (pngr != null) {
+					pngr.close();
+				}
+				if (pngw != null) {
+					pngw.close();
+				}
+			} catch (RuntimeException ignored) {
+				Log.e(TAG, "writeMetaDataStringToPNG: cleanup failed");
+			}
+			if (newFile.exists() && !newFile.delete()) {
+				Log.e(TAG, "writeMetaDataStringToPNG: Failed to delete temp file");
+			}
+			return;
 		}
-		pngr.end();
-		pngw.end();
 
 		if (!oldFile.delete()) {
 			Log.e(TAG, "writeMetaDataStringToPNG: Failed to delete old file");
