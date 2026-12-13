@@ -32,6 +32,7 @@ import org.catrobat.catroid.content.RaspiInterruptScript
 import org.catrobat.catroid.content.WhenBounceOffScript
 import org.catrobat.catroid.content.WhenConditionScript
 import org.catrobat.catroid.content.WhenGamepadButtonScript
+import org.catrobat.catroid.content.WhenTouchesScript
 import org.catrobat.catroid.content.bricks.AddItemToUserListBrick
 import org.catrobat.catroid.content.bricks.ArduinoSendDigitalValueBrick
 import org.catrobat.catroid.content.bricks.ArduinoSendPWMValueBrick
@@ -251,6 +252,7 @@ import org.catrobat.catroid.content.bricks.WhenRaspiPinChangedBrick
 import org.catrobat.catroid.content.bricks.WhenStageExitedBrick
 import org.catrobat.catroid.content.bricks.WhenStartedBrick
 import org.catrobat.catroid.content.bricks.WhenTouchDownBrick
+import org.catrobat.catroid.content.bricks.WhenTouchesBrick
 import org.catrobat.catroid.content.bricks.WriteEmbroideryToFileBrick
 import org.catrobat.catroid.content.bricks.WriteListOnDeviceBrick
 import org.catrobat.catroid.content.bricks.WriteVariableOnDeviceBrick
@@ -356,6 +358,7 @@ open class CategoryBricksFactory {
         eventBrickList.add(BroadcastWaitBrick(broadcastMessage))
         eventBrickList.add(WhenConditionBrick(WhenConditionScript(Formula(defaultIf))))
         if (!isBackgroundSprite) {
+            eventBrickList.add(WhenTouchesBrick(WhenTouchesScript(null)))
             eventBrickList.add(WhenBounceOffBrick(WhenBounceOffScript(null)))
         }
         eventBrickList.add(WhenBackgroundChangesBrick())
