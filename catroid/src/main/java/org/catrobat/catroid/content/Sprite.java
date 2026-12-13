@@ -99,6 +99,7 @@ public class Sprite implements Nameable, Serializable {
 	private transient boolean convertToGroupItemSprite = false;
 	private transient Multimap<EventId, ScriptSequenceAction> idToEventThreadMap = LinkedHashMultimap.create();
 	private transient Set<ConditionScriptTrigger> conditionScriptTriggers = new HashSet<>();
+	private transient Set<WhenTouchesTrigger> whenTouchesTriggers = new HashSet<>();
 	private transient List<Integer> usedTouchPointer = new ArrayList<>();
 	private transient Color embroideryThreadColor = Color.BLACK;
 
@@ -371,6 +372,7 @@ public class Sprite implements Nameable, Serializable {
 	public void invalidate() {
 		idToEventThreadMap = null;
 		conditionScriptTriggers = null;
+		whenTouchesTriggers = null;
 		penConfiguration = null;
 		plot = null;
 		runningStitch = null;
@@ -390,11 +392,34 @@ public class Sprite implements Nameable, Serializable {
 				conditionScriptTriggers.add(conditionScriptTrigger);
 			}
 		}
+		initWhenTouchesTriggers();
+	}
+
+	private void initWhenTouchesTriggers() {
+		if (whenTouchesTriggers == null) {
+			whenTouchesTriggers = new HashSet<>();
+		}
+		whenTouchesTriggers.clear();
+		Set<String> targets = new HashSet<>();
+		for (Script script : scriptList) {
+			if (script instanceof WhenTouchesScript) {
+				String target = ((WhenTouchesScript) script).getTargetName();
+				// Un solo trigger por objetivo, para no disparar el mismo evento dos veces.
+				if (targets.add(target)) {
+					whenTouchesTriggers.add(new WhenTouchesTrigger(target));
+				}
+			}
+		}
 	}
 
 	public void resetConditionScriptTriggers() {
 		for (ConditionScriptTrigger conditionScriptTrigger : conditionScriptTriggers) {
 			conditionScriptTrigger.resetStartTimeIfSceneRestarted();
+		}
+		if (whenTouchesTriggers != null) {
+			for (WhenTouchesTrigger whenTouchesTrigger : whenTouchesTriggers) {
+				whenTouchesTrigger.reset();
+			}
 		}
 	}
 
@@ -431,6 +456,11 @@ public class Sprite implements Nameable, Serializable {
 	void evaluateConditionScriptTriggers() {
 		for (ConditionScriptTrigger conditionScriptTrigger : conditionScriptTriggers) {
 			conditionScriptTrigger.evaluateAndTriggerActions(this);
+		}
+		if (whenTouchesTriggers != null) {
+			for (WhenTouchesTrigger whenTouchesTrigger : whenTouchesTriggers) {
+				whenTouchesTrigger.evaluateAndTriggerActions(this);
+			}
 		}
 	}
 
