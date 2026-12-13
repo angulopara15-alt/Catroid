@@ -9,4 +9,7 @@
     <string name="brick_set_bar">Set bar to value</string>
     <string name="brick_set_bar_max">of maximum</string>
     <string name="brick_physics_character">Make a physics character</string>
+    <string name="brick_when_touches">When touching</string>
+    <string name="brick_when_touches_any">any object</string>
+    <string name="brick_when_touches_edge">the edge</string>
 </resources>
