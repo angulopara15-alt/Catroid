@@ -222,6 +222,22 @@ public class BackwardCompatibleCatrobatLanguageXStream extends XStream {
 			parsedObject = super.fromXML(file);
 		} catch (ConversionException exception) {
 			Log.d(TAG, "Conversion error " + exception.getLocalizedMessage());
+
+			// Primero se intenta adaptar bloques/funciones de otras versiones de Catroid.
+			if (ProjectCompatibilitySanitizer.sanitize(file)) {
+				try {
+					return super.fromXML(file);
+				} catch (ConversionException sanitizedException) {
+					Log.d(TAG, "Still failing after sanitizing " + sanitizedException.getLocalizedMessage());
+					ignoreUnknownElements();
+					try {
+						return super.fromXML(file);
+					} catch (ConversionException ignoredException) {
+						Log.d(TAG, "Still failing ignoring unknown elements " + ignoredException.getLocalizedMessage());
+					}
+				}
+			}
+
 			modifyXMLToSupportUnknownFields(file);
 			parsedObject = super.fromXML(file);
 		}
