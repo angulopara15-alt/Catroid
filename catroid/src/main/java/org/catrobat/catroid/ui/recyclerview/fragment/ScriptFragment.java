@@ -135,6 +135,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 	private String currentSceneName;
 	private String currentSpriteName;
 	private int undoBrickPosition;
+	private boolean loadingForRedo = false;
 
 	private ScriptController scriptController = new ScriptController();
 	private BrickController brickController = new BrickController();
@@ -177,6 +178,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		if (savedInstanceState == null && context != null
 				&& ProjectManager.getInstance().getCurrentProject() != null) {
 			SnapshotStack.UNDO.clear(context, ProjectManager.getInstance().getCurrentProject().getDirectory());
+			SnapshotStack.REDO.clear(context, ProjectManager.getInstance().getCurrentProject().getDirectory());
 		}
 	}
 
@@ -429,6 +431,13 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		menu.findItem(R.id.show_details).setVisible(false);
 		menu.findItem(R.id.rename).setVisible(false);
 		menu.findItem(R.id.find).setVisible(true);
+		MenuItem redoItem = menu.findItem(R.id.menu_redo);
+		if (redoItem == null) {
+			redoItem = menu.add(Menu.NONE, R.id.menu_redo, 1, R.string.redo);
+			redoItem.setIcon(R.drawable.icon_redo);
+			redoItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+		}
+		redoItem.setVisible(hasRedoSteps());
 		super.onPrepareOptionsMenu(menu);
 	}
 
@@ -444,6 +453,9 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		switch (item.getItemId()) {
 			case R.id.menu_undo:
 				loadProjectAfterUndoOption();
+				break;
+			case R.id.menu_redo:
+				redoProjectAfterUndoOption();
 				break;
 			case R.id.backpack:
 				prepareBackpackActionMode();
@@ -897,7 +909,49 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 			if (spriteActivity != null) {
 				spriteActivity.setUndoMenuItemVisibility(true);
 				spriteActivity.showUndo(true);
+				spriteActivity.invalidateOptionsMenu();
 			}
+		}
+	}
+
+	private boolean hasRedoSteps() {
+		Context context = getContext();
+		Project project = ProjectManager.getInstance().getCurrentProject();
+		return context != null && project != null && SnapshotStack.REDO.size(context, project.getDirectory()) > 0;
+	}
+
+	public void redoProjectAfterUndoOption() {
+		ProjectManager projectManager = ProjectManager.getInstance();
+		Project project = projectManager.getCurrentProject();
+		Context context = getContext();
+
+		if (!isAdded() || context == null || project == null) {
+			Log.w(TAG, "Cannot redo because fragment is not attached.");
+			return;
+		}
+
+		File currentCodeFile = new File(project.getDirectory(), CODE_XML_FILE_NAME);
+		File redoSnapshot = SnapshotStack.REDO.peek(context, project.getDirectory());
+		if (redoSnapshot == null || !redoSnapshot.exists() || !currentCodeFile.exists()) {
+			Log.e(TAG, "There is no step to redo.");
+			ToastUtil.showError(context, R.string.error_load_project);
+			return;
+		}
+
+		currentSpriteName = projectManager.getCurrentSprite().getName();
+		currentSceneName = projectManager.getCurrentlyEditedScene().getName();
+		XstreamSerializer.getInstance().saveProject(project);
+
+		try {
+			// The state before redo becomes a new undo step.
+			SnapshotStack.UNDO.push(context, project.getDirectory(), currentCodeFile);
+			StorageOperations.transferData(redoSnapshot, currentCodeFile);
+			loadingForRedo = true;
+			new ProjectLoader(project.getDirectory(), context).setListener(this).loadProjectAsync();
+		} catch (IOException exception) {
+			loadingForRedo = false;
+			Log.e(TAG, "Redo of project " + project.getName() + " failed.", exception);
+			ToastUtil.showError(context, R.string.error_load_project);
 		}
 	}
 
@@ -917,6 +971,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 				Context snapshotContext = getContext();
 				if (snapshotContext != null) {
 					SnapshotStack.UNDO.push(snapshotContext, project.getDirectory(), currentCodeFile);
+					SnapshotStack.REDO.clear(snapshotContext, project.getDirectory());
 				}
 				saveVariables();
 				return true;
@@ -951,6 +1006,8 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 
 		if (currentCodeFile.exists()) {
 			try {
+				XstreamSerializer.getInstance().saveProject(project);
+				SnapshotStack.REDO.push(context, project.getDirectory(), currentCodeFile);
 				StorageOperations.transferData(undoCodeFile, currentCodeFile);
 				SpriteActivity spriteActivity = (SpriteActivity) getActivity();
 				if (spriteActivity != null) {
@@ -979,6 +1036,7 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 
 		SpriteActivity spriteActivity = (SpriteActivity) getActivity();
 		if (!success) {
+			loadingForRedo = false;
 			Log.e(TAG, "Loading project after undo failed.");
 			ToastUtil.showError(getContext(), R.string.error_load_project);
 			if (spriteActivity != null) {
@@ -995,11 +1053,17 @@ public class ScriptFragment extends ListFragment implements ActionMode.Callback,
 		loadVariables();
 
 		File projectDirectory = ProjectManager.getInstance().getCurrentProject().getDirectory();
-		SnapshotStack.UNDO.drop(getContext(), projectDirectory);
+		if (loadingForRedo) {
+			loadingForRedo = false;
+			SnapshotStack.REDO.drop(getContext(), projectDirectory);
+		} else {
+			SnapshotStack.UNDO.drop(getContext(), projectDirectory);
+		}
 		boolean moreUndoSteps = SnapshotStack.UNDO.size(getContext(), projectDirectory) > 0;
 		if (spriteActivity != null) {
 			spriteActivity.setUndoMenuItemVisibility(moreUndoSteps);
 			spriteActivity.showUndo(moreUndoSteps);
+			spriteActivity.invalidateOptionsMenu();
 		}
 
 		File undoCodeFile = new File(ProjectManager.getInstance().getCurrentProject().getDirectory(), UNDO_CODE_XML_FILE_NAME);
