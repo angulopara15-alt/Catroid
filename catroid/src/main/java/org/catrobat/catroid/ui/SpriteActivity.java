@@ -383,8 +383,7 @@ public class SpriteActivity extends BaseActivity {
 				addSpriteFromUri(uri);
 				break;
 			case SPRITE_FILE:
-				uri = data.getData();
-				addSpriteFromUri(uri, JPEG_IMAGE_EXTENSION);
+				addSpritesFromGalleryResult(data);
 				break;
 			case SPRITE_CAMERA:
 				uri = new ImportFromCameraLauncher(this).getCacheCameraUri();
@@ -399,8 +398,7 @@ public class SpriteActivity extends BaseActivity {
 				addBackgroundFromUri(uri);
 				break;
 			case BACKGROUND_FILE:
-				uri = data.getData();
-				addBackgroundFromUri(uri, JPEG_IMAGE_EXTENSION);
+				addBackgroundsFromGalleryResult(data);
 				break;
 			case BACKGROUND_CAMERA:
 				uri = new ImportFromCameraLauncher(this).getCacheCameraUri();
@@ -593,7 +591,7 @@ public class SpriteActivity extends BaseActivity {
 		}
 	}
 
-	private void addLooksFromGalleryResult(Intent data) {
+	private List<Uri> getSortedGalleryUris(Intent data) {
 		List<Uri> uris = new ArrayList<>();
 		ClipData clipData = data.getClipData();
 		if (clipData != null) {
@@ -608,9 +606,72 @@ public class SpriteActivity extends BaseActivity {
 		Collections.sort(uris, (first, second) -> compareNamesNaturally(
 				StorageOperations.resolveFileName(resolver, first),
 				StorageOperations.resolveFileName(resolver, second)));
+		return uris;
+	}
 
-		for (Uri imageUri : uris) {
+	private void addLooksFromGalleryResult(Intent data) {
+		for (Uri imageUri : getSortedGalleryUris(data)) {
 			addLookFromUri(imageUri, JPEG_IMAGE_EXTENSION);
+		}
+	}
+
+	private void addBackgroundsFromGalleryResult(Intent data) {
+		for (Uri imageUri : getSortedGalleryUris(data)) {
+			addBackgroundFromUri(imageUri, JPEG_IMAGE_EXTENSION);
+		}
+	}
+
+	private void addSpritesFromGalleryResult(Intent data) {
+		List<Uri> uris = getSortedGalleryUris(data);
+		if (uris.size() == 1) {
+			// Una sola imagen: se mantiene el diálogo para ponerle nombre al objeto.
+			addSpriteFromUri(uris.get(0), JPEG_IMAGE_EXTENSION);
+			return;
+		}
+		for (Uri imageUri : uris) {
+			addSpriteWithoutDialog(imageUri, JPEG_IMAGE_EXTENSION);
+		}
+	}
+
+	private void addSpriteWithoutDialog(Uri uri, String imageExtension) {
+		String resolvedFileName = StorageOperations.resolveFileName(getContentResolver(), uri);
+		String resolvedName;
+		String lookFileName;
+
+		boolean useDefaultSpriteName = resolvedFileName == null
+				|| StorageOperations.getSanitizedFileName(resolvedFileName).equals(TMP_IMAGE_FILE_NAME);
+
+		if (useDefaultSpriteName) {
+			resolvedName = getString(R.string.default_sprite_name);
+			lookFileName = resolvedName + imageExtension;
+		} else {
+			resolvedName = StorageOperations.getSanitizedFileName(resolvedFileName);
+			lookFileName = resolvedFileName;
+		}
+
+		String spriteName = new UniqueNameProvider()
+				.getUniqueNameInNameables(resolvedName, currentScene.getSpriteList());
+
+		Sprite sprite = new Sprite(spriteName);
+		currentScene.addSprite(sprite);
+		try {
+			File imageDirectory = new File(currentScene.getDirectory(), IMAGE_DIRECTORY_NAME);
+			File file = StorageOperations
+					.copyImageUriToDir(getContentResolver(), uri, imageDirectory, lookFileName);
+			Utils.removeExifData(imageDirectory, file.getName());
+			LookData lookData = new LookData(spriteName, file);
+			sprite.getLookList().add(lookData);
+			lookData.getCollisionInformation().calculate();
+		} catch (IOException | RuntimeException e) {
+			Log.e(TAG, Log.getStackTraceString(e));
+			ToastUtil.showError(this, "No se pudo importar la imagen");
+		}
+		if (onNewSpriteListener != null) {
+			onNewSpriteListener.addItem(sprite);
+			Fragment currentFragment = getCurrentFragment();
+			if (currentFragment instanceof ScriptFragment) {
+				((ScriptFragment) currentFragment).notifyDataSetChanged();
+			}
 		}
 	}
 
@@ -808,7 +869,7 @@ public class SpriteActivity extends BaseActivity {
 			alertDialog.dismiss();
 		});
 		root.findViewById(R.id.dialog_new_look_gallery).setOnClickListener(view -> {
-			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery))
+			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery), true)
 					.startActivityForResult(SPRITE_FILE);
 			alertDialog.dismiss();
 		});
@@ -840,7 +901,7 @@ public class SpriteActivity extends BaseActivity {
 			alertDialog.dismiss();
 		});
 		root.findViewById(R.id.dialog_new_look_gallery).setOnClickListener(view -> {
-			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery))
+			new ImportFromFileLauncher(this, "image/*", getString(R.string.select_look_from_gallery), true)
 					.startActivityForResult(BACKGROUND_FILE);
 			alertDialog.dismiss();
 		});
