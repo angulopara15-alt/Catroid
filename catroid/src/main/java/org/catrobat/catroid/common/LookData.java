@@ -69,6 +69,12 @@ public class LookData implements Cloneable, Nameable, Serializable {
 	protected transient Pixmap pixmap = null;
 	transient TextureRegion textureRegion = null;
 
+	// Size of the image in pixels, remembered so the pixmap does not have to stay in memory.
+	private transient int imageWidth = -1;
+	private transient int imageHeight = -1;
+	// True once something (touch detection) needs the pixmap, so it is kept until dispose().
+	private transient boolean keepPixmap = false;
+
 	private transient CollisionInformation collisionInformation = null;
 
 	private boolean valid = true;
@@ -124,6 +130,9 @@ public class LookData implements Cloneable, Nameable, Serializable {
 	}
 
 	public void dispose() {
+		keepPixmap = false;
+		imageWidth = -1;
+		imageHeight = -1;
 		if (pixmap != null) {
 			pixmap.dispose();
 			pixmap = null;
@@ -169,9 +178,49 @@ public class LookData implements Cloneable, Nameable, Serializable {
 
 	public TextureRegion getTextureRegion() {
 		if (textureRegion == null) {
-			textureRegion = new TextureRegion(createTexture(getPixmap()));
+			Pixmap source = getPixmap();
+			if (source == null) {
+				return null;
+			}
+			imageWidth = source.getWidth();
+			imageHeight = source.getHeight();
+			textureRegion = new TextureRegion(createTexture(source));
+			releasePixmapIfNotNeeded();
 		}
 		return textureRegion;
+	}
+
+	/**
+	 * The texture lives on the GPU, so the pixmap (a second copy of the image in RAM) is only
+	 * needed for touch detection. It is freed here and loaded again only if it is needed.
+	 */
+	private void releasePixmapIfNotNeeded() {
+		if (!keepPixmap && pixmap != null) {
+			pixmap.dispose();
+			pixmap = null;
+		}
+	}
+
+	/** Width of the image in pixels, 0 if the image could not be loaded. */
+	public int getImageWidth() {
+		if (imageWidth < 0) {
+			getTextureRegion();
+		}
+		return Math.max(imageWidth, 0);
+	}
+
+	/** Height of the image in pixels, 0 if the image could not be loaded. */
+	public int getImageHeight() {
+		if (imageHeight < 0) {
+			getTextureRegion();
+		}
+		return Math.max(imageHeight, 0);
+	}
+
+	/** Pixmap for touch detection. It stays in memory until dispose(). */
+	public Pixmap getPixmapForTouch() {
+		keepPixmap = true;
+		return getPixmap();
 	}
 
 	private static final int MAX_TEXTURE_SIDE = 4096;
