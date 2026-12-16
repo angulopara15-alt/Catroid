@@ -45,6 +45,8 @@ import org.catrobat.catroid.ui.fragment.SpriteFactory;
 import org.catrobat.catroid.ui.recyclerview.util.UniqueNameProvider;
 
 import java.io.IOException;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 public class SpriteController {
 
@@ -63,8 +65,12 @@ public class SpriteController {
 		String name = uniqueNameProvider.getUniqueNameInNameables(spriteToCopy.getName(), destinationScene.getSpriteList());
 		Sprite sprite = new SpriteFactory().newInstance(spriteToCopy.getClass().getSimpleName(), name);
 
+		// Each look is matched to its own copy, so the bricks keep the exact look they had.
+		Map<LookData, LookData> lookMapping = new IdentityHashMap<>();
 		for (LookData look : spriteToCopy.getLookList()) {
-			sprite.getLookList().add(lookController.copy(look, destinationScene, sprite));
+			LookData copiedLook = lookController.copy(look, destinationScene, sprite);
+			sprite.getLookList().add(copiedLook);
+			lookMapping.put(look, copiedLook);
 		}
 
 		for (SoundInfo sound : spriteToCopy.getSoundList()) {
@@ -88,7 +94,7 @@ public class SpriteController {
 
 		for (Script script : spriteToCopy.getScriptList()) {
 			try {
-				sprite.addScript(scriptController.copy(script, destinationProject, destinationScene, sprite));
+				sprite.addScript(scriptController.copy(script, destinationProject, destinationScene, sprite, lookMapping));
 			} catch (CloneNotSupportedException exception) {
 				Log.e(TAG, Log.getStackTraceString(exception));
 			}

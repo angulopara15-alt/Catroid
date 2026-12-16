@@ -25,6 +25,7 @@ package org.catrobat.catroid.ui.recyclerview.controller
 import android.util.Log
 import org.catrobat.catroid.ProjectManager
 import org.catrobat.catroid.cast.CastManager
+import org.catrobat.catroid.common.LookData
 import org.catrobat.catroid.content.Project
 import org.catrobat.catroid.content.Scene
 import org.catrobat.catroid.content.Scope
@@ -72,12 +73,14 @@ class ScriptController {
         const val MULTIPLAYER_USER_VARIABLE = 2
     }
 
+    @JvmOverloads
     @Throws(IOException::class, CloneNotSupportedException::class)
     fun copy(
         scriptToCopy: Script,
         destinationProject: Project?,
         destinationScene: Scene?,
-        destinationSprite: Sprite?
+        destinationSprite: Sprite?,
+        lookMapping: Map<LookData, LookData>? = null
     ): Script {
 
         val script: Script = scriptToCopy.clone()
@@ -88,12 +91,14 @@ class ScriptController {
             when (brick) {
                 is SetLookBrick ->
                     brick.look = brick.look?.let { look ->
-                        lookController.findOrCopy(look, destinationScene, destinationSprite)
+                        lookMapping?.get(look)
+                            ?: lookController.findOrCopy(look, destinationScene, destinationSprite)
                     }
 
                 is WhenBackgroundChangesBrick ->
                     brick.look = brick.look?.let { look ->
-                        lookController.findOrCopy(look, destinationScene, destinationSprite)
+                        lookMapping?.get(look)
+                            ?: lookController.findOrCopy(look, destinationScene, destinationSprite)
                     }
 
                 is PlaySoundBrick ->
