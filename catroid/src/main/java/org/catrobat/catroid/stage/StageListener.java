@@ -437,8 +437,12 @@ public class StageListener implements ApplicationListener {
 		stageBackupMap.put(scene.getName(), saveToBackup());
 		pause();
 
+		Scene leavingScene = scene;
 		scene = newScene;
 		ProjectManager.getInstance().setCurrentlyPlayingScene(scene);
+		if (leavingScene != newScene) {
+			releaseSceneTextures(leavingScene);
+		}
 
 		if (stageBackupMap.containsKey(scene.getName())) {
 			restoreFromBackup(stageBackupMap.get(scene.getName()));
@@ -447,6 +451,7 @@ public class StageListener implements ApplicationListener {
 		if (scene.firstStart) {
 			create();
 		} else {
+			reloadSceneTextures(scene);
 			resume();
 		}
 		Gdx.input.setInputProcessor(stage);
@@ -463,8 +468,12 @@ public class StageListener implements ApplicationListener {
 		stageBackupMap.put(scene.getName(), saveToBackup());
 		pause();
 
+		Scene leavingScene = scene;
 		scene = newScene;
 		ProjectManager.getInstance().setCurrentlyPlayingScene(scene);
+		if (leavingScene != newScene) {
+			releaseSceneTextures(leavingScene);
+		}
 
 		CameraManager cameraManager = StageActivity.getActiveCameraManager();
 		if (cameraManager != null) {
@@ -693,8 +702,8 @@ public class StageListener implements ApplicationListener {
 		cameraPositioner.updateCameraPositionForFocusedSprite();
 	}
 
-	private static final long MAX_PRELOAD_BYTES = 128L * 1024 * 1024;
-	// Textures stay loaded across scene changes, so the budget is shared by all scenes.
+	// Real texture memory (4 bytes per pixel). The textures of a scene are freed when it is left.
+	private static final long MAX_PRELOAD_BYTES = 96L * 1024 * 1024;
 	private long preloadedBytes = 0;
 
 	/**
@@ -708,13 +717,11 @@ public class StageListener implements ApplicationListener {
 					continue;
 				}
 				int[] size = lookData.getMeasure();
-				// Four bytes per pixel, kept once as pixmap and once as texture.
-				long bytes = 8L * Math.max(0, size[0]) * Math.max(0, size[1]);
+				long bytes = 4L * Math.max(0, size[0]) * Math.max(0, size[1]);
 				if (preloadedBytes + bytes > MAX_PRELOAD_BYTES) {
 					continue;
 				}
-				if (lookData.getPixmap() != null) {
-					lookData.getTextureRegion();
+				if (lookData.getTextureRegion() != null) {
 					preloadedBytes += bytes;
 				}
 			}
@@ -906,6 +913,28 @@ public class StageListener implements ApplicationListener {
 		camera.position.set(0, 0, 0);
 		camera.update();
 		shapeRenderer.updateMatrices();
+	}
+
+	/** Frees the images of a scene that is left, so the images of all scenes are never in memory together. */
+	private void releaseSceneTextures(Scene leavingScene) {
+		if (leavingScene == null) {
+			return;
+		}
+		for (Sprite sprite : leavingScene.getSpriteList()) {
+			for (LookData lookData : sprite.getLookList()) {
+				lookData.dispose();
+			}
+		}
+		preloadedBytes = 0;
+	}
+
+	/** Loads again the images of a scene that continues after its textures were freed. */
+	private void reloadSceneTextures(Scene returningScene) {
+		for (Sprite sprite : returningScene.getSpriteList()) {
+			if (sprite.look != null) {
+				sprite.look.refreshTextures(false);
+			}
+		}
 	}
 
 	private void disposeTextures() {
