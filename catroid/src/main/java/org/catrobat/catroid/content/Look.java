@@ -82,7 +82,6 @@ public class Look extends Image {
 	protected float alpha = 1f;
 	protected float brightness = 1f;
 	protected float hue = 0f;
-	protected Pixmap pixmap;
 	private BrightnessContrastHueShader shader;
 	private int rotationMode = ROTATION_STYLE_ALL_AROUND;
 	private float rotation = 90f;
@@ -182,6 +181,11 @@ public class Look extends Image {
 		// We use Y-down, libgdx Y-up. This is the fix for accurate y-axis detection
 		y = (getHeight() - 1) - y;
 
+		LookData touchedLook = lookData;
+		Pixmap pixmap = null;
+		if (x >= 0 && x < getWidth() && y >= 0 && y < getHeight() && touchedLook != null) {
+			pixmap = touchedLook.getPixmapForTouch();
+		}
 		if (x >= 0 && x < getWidth() && y >= 0 && y < getHeight()
 				&& ((pixmap != null && ((pixmap.getPixel((int) x, (int) y) & 0x000000FF) > 10)))) {
 			EventWrapper event = new EventWrapper(new EventId(EventId.TAP), false);
@@ -441,14 +445,15 @@ public class Look extends Image {
 			setDrawable(null);
 			return;
 		}
-		pixmap = lookData.getPixmap();
-		if (pixmap != null) {
-			float newX = getX() - (pixmap.getWidth() - getWidth()) / 2f;
-			float newY = getY() - (pixmap.getHeight() - getHeight()) / 2f;
-			setSize(pixmap.getWidth(), pixmap.getHeight());
+		TextureRegion region = lookData.getTextureRegion();
+		if (region != null) {
+			int imageWidth = lookData.getImageWidth();
+			int imageHeight = lookData.getImageHeight();
+			float newX = getX() - (imageWidth - getWidth()) / 2f;
+			float newY = getY() - (imageHeight - getHeight()) / 2f;
+			setSize(imageWidth, imageHeight);
 			setPosition(newX, newY);
 			setOrigin(getWidth() / 2f, getHeight() / 2f);
-			TextureRegion region = lookData.getTextureRegion();
 			TextureRegionDrawable drawable = new TextureRegionDrawable(region);
 			setDrawable(drawable);
 			flipLookDataIfNeeded(getRotationMode());
